@@ -8,6 +8,7 @@ import {
   renderMessage,
   normalizeProgram,
   isAroundOneWeekLater,
+  resolveCenterCity,
 } from '../lib/program-service.js';
 
 test('formatAddress - adds end punctuation after first place name and strips pin code', () => {
@@ -76,7 +77,7 @@ test('normalizeShortLinkUrl - cleans and normalizes links', () => {
   const rawMsg = '[14/10, 3:13 pm] Archana: https://Isha.co/GuruPooja-Satellite/';
   assert.equal(
     normalizeShortLinkUrl(rawMsg),
-    'https://Isha.co/GuruPooja-Satellite'
+    'https://isha.co/GuruPooja-Satellite'
   );
 });
 
@@ -126,7 +127,7 @@ test('renderMessage - renders Guru Pooja message with clean address and center',
     /🏫 Shivalik Greens, 10, Shivalik Greens, Ambli, Bopal Ambli Road, Ahmedabad/
   );
   assert.match(message, /📞 7567125147 \/ 8799633605/);
-  assert.match(message, /🔗 https:\/\/Isha\.co\/GuruPooja-Satellite/);
+  assert.match(message, /🔗 https:\/\/isha\.co\/GuruPooja-Satellite/);
 });
 
 test('renderMessage - renders Guru Pooja 1 week to go message with short month and clean address', () => {
@@ -152,7 +153,7 @@ test('renderMessage - renders Guru Pooja 1 week to go message with short month a
     /🏫 Alamu Hall, 8th Road, Near Diamond Garden, Opp. Ahobila Mutt Mandir, Chembur, Mumbai/
   );
   assert.match(message, /📞 9152281112 \/ 8451865445/);
-  assert.match(message, /🔗https:\/\/Isha\.co\/GuruPooja-Chembur/);
+  assert.match(message, /🔗https:\/\/isha\.co\/GuruPooja-Chembur/);
 });
 
 test('isAroundOneWeekLater - checks if date is 4 to 11 days away', () => {
@@ -223,6 +224,79 @@ test('detectProgramType - auto-detects one-week type when date is around one wee
     ),
     'guru_pooja_one_week'
   );
+});
+
+test('resolveCenterCity - resolves center and city combinations correctly', () => {
+  // Goa centers
+  assert.equal(resolveCenterCity('Vasco', 'Goa'), 'Vasco, Goa');
+  assert.equal(resolveCenterCity('Margao', 'Goa'), 'Margao, Goa');
+  assert.equal(resolveCenterCity('Margao', 'Margao', 'Near KTC Bus Stand, Margao - 403601'), 'Margao, Goa');
+  assert.equal(resolveCenterCity('Panaji', 'Panaji'), 'Panaji, Goa');
+
+  // Multi-center metro areas
+  assert.equal(resolveCenterCity('Kothrud', 'Pune'), 'Kothrud, Pune');
+  assert.equal(resolveCenterCity('Kondhwa', 'Pune'), 'Kondhwa, Pune');
+  assert.equal(resolveCenterCity('Prabhadevi', 'Mumbai'), 'Prabhadevi, Mumbai');
+  assert.equal(resolveCenterCity('Satellite', 'Ahmedabad'), 'Satellite, Ahmedabad');
+
+  // Standalone cities
+  assert.equal(resolveCenterCity('Bhopal', 'Bhopal'), 'Bhopal');
+  assert.equal(resolveCenterCity('Indore', 'Indore'), 'Indore');
+  assert.equal(resolveCenterCity('Surat', 'Surat'), 'Surat');
+  assert.equal(resolveCenterCity('Rajkot', 'Rajkot'), 'Rajkot');
+
+  // Overlapping center names that already contain city
+  assert.equal(resolveCenterCity('South Mumbai', 'Mumbai'), 'South Mumbai');
+  assert.equal(resolveCenterCity('Pune Camp', 'Pune'), 'Pune Camp');
+});
+
+test('renderMessage - renders ie4_one_week message with centerCity and clean link', () => {
+  const vascoProg = {
+    title: 'Inner Engineering Total',
+    date: '6 - 9 Aug 2026',
+    address: 'Vasco Community Center, Vasco, Goa - 403802',
+    city: 'Goa',
+    language: 'english',
+    contacts: [{ contact_phone: '7875085711 / 8799966842' }],
+  };
+  const vascoLink = 'https://Isha.co/IE-Vasco';
+  const normVasco = normalizeProgram(vascoProg, vascoLink);
+  const msgVasco = renderMessage('ie4_one_week', normVasco, vascoLink);
+
+  assert.match(msgVasco, /in Vasco, Goa - A few seats available/);
+  assert.match(msgVasco, /🗓️ \*6-9 Aug\*/);
+  assert.match(msgVasco, /https:\/\/isha\.co\/IE-Vasco/);
+  assert.match(msgVasco, /7875085711 \/ 8799966842/);
+
+  const bhopalProg = {
+    title: 'Inner Engineering Total',
+    date: '13 - 16 Aug 2026',
+    address: 'Bhopal Center, MP - 462001',
+    city: 'Bhopal',
+    language: 'hindi',
+    contacts: [{ contact_phone: '7037681848 / 8871702856' }],
+  };
+  const bhopalLink = 'https://Isha.co/IE-Bhopal';
+  const normBhopal = normalizeProgram(bhopalProg, bhopalLink);
+  const msgBhopal = renderMessage('ie4_one_week', normBhopal, bhopalLink);
+
+  assert.match(msgBhopal, /in Bhopal - A few seats available/);
+  assert.match(msgBhopal, /🗓️ \*13-16 Aug\*/);
+  assert.match(msgBhopal, /https:\/\/isha\.co\/IE-Bhopal/);
+
+  const kothrudProg = {
+    title: 'Inner Engineering Total',
+    date: '13 - 16 Aug 2026',
+    address: 'Kothrud Hall, Kothrud, Pune - 411038',
+    city: 'Pune',
+    language: 'english',
+    contacts: [{ contact_phone: '9822000000 / 9822000001' }],
+  };
+  const kothrudLink = 'https://Isha.co/IE-Kothrud';
+  const normKothrud = normalizeProgram(kothrudProg, kothrudLink);
+  const msgKothrud = renderMessage('ie4_one_week', normKothrud, kothrudLink);
+
+  assert.match(msgKothrud, /in Kothrud, Pune - A few seats available/);
 });
 
 
