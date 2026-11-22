@@ -55,6 +55,7 @@ app.post('/api/generate', async (req, res) => {
       extracted: {
         city: normalized.city,
         center: normalized.center,
+        centerCity: normalized.centerCity,
         language: normalized.language,
         date: normalized.dateRaw,
         location: normalized.location,

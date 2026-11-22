@@ -39,6 +39,7 @@ import {
     title: normalized.title,
     city: normalized.city,
     center: normalized.center,
+    centerCity: normalized.centerCity,
     language: normalized.language,
     date: normalized.dateRaw,
     venue: normalized.venue,
@@ -52,7 +53,10 @@ import {
   const message = renderMessage(selectedType, normalized, shortLink);
 
   try {
-    await clipboard.write(message);
+    await Promise.race([
+      clipboard.write(message),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('clipboard timeout')), 800)),
+    ]);
     console.log('\n===== FINAL MESSAGE =====\n');
     console.log(message);
     console.log('\n✅ Message copied to clipboard!');

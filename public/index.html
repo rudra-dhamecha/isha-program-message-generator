@@ -973,13 +973,13 @@
 
         const metaParts = [
           ex.title ? `<span><strong>${escapeHtml(ex.title)}</strong></span>` : '',
-          ex.city ? `<span>📍 ${escapeHtml(ex.center || ex.city)}</span>` : '',
+          (ex.centerCity || ex.center || ex.city) ? `<span>📍 ${escapeHtml(ex.centerCity || ex.center || ex.city)}</span>` : '',
           ex.language ? `<span>🗣 ${escapeHtml(ex.language)}</span>` : '',
           ex.date ? `<span>📅 ${escapeHtml(ex.date)}</span>` : '',
         ].filter(Boolean).join('');
 
         body.innerHTML = `
-          <textarea class="card-output" id="cs-out-${id}" readonly spellcheck="false">${escapeHtml(data.message || '')}</textarea>
+          <textarea class="card-output" id="cs-out-${id}" spellcheck="false">${escapeHtml(data.message || '')}</textarea>
           <div class="card-footer">
             <div class="card-meta">${metaParts}</div>
             <button class="card-copy-btn" id="cs-copy-${id}">Copy</button>
