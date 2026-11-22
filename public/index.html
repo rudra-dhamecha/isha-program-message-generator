@@ -878,6 +878,7 @@
         card.className = 'program-card';
         card.dataset.url = url;
         card.dataset.cardId = id;
+        card.dataset.userOverridden = 'false';
 
         card.innerHTML = `
           <div class="program-card-header">
@@ -912,14 +913,15 @@
 
         // Wire up the custom select
         const sel = buildSelect(`cs-${id}`, (newType) => {
-          // re-render preview in template area if only one card
-          // just track changes; user can hit "Regenerate"
+          card.dataset.userOverridden = 'true';
+          generateForCard(card, url, sel);
         });
         sel.renderOptions();
         sel.setValue(guessedType);
 
         const genBtn = document.getElementById(`cs-genbtn-${id}`);
         genBtn.addEventListener('click', () => {
+          card.dataset.userOverridden = 'true';
           generateForCard(card, url, sel);
         });
 
@@ -999,7 +1001,8 @@
       }
 
       async function generateForCard(card, url, sel) {
-        const programType = sel.getValue() || 'auto';
+        const isUserOverridden = card.dataset.userOverridden === 'true';
+        const programType = isUserOverridden ? (sel.getValue() || 'auto') : 'auto';
         setCardLoading(card);
 
         const genBtn = document.getElementById(`cs-genbtn-${card.dataset.cardId}`);
@@ -1009,7 +1012,11 @@
           const res = await fetch('/api/generate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ programType, url }),
+            body: JSON.stringify({
+              programType,
+              url,
+              contextText: messageInput.value.trim(),
+            }),
           });
           const data = await res.json();
           if (!res.ok) {

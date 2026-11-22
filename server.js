@@ -29,6 +29,7 @@ app.get('/api/program-types', (_req, res) => {
 app.post('/api/generate', async (req, res) => {
   let programType = req.body?.programType;
   const rawUrl = req.body?.url?.trim();
+  const contextText = req.body?.contextText?.trim() || '';
 
   if (!rawUrl) {
     res.status(400).json({ error: 'Program URL is required.' });
@@ -41,7 +42,7 @@ app.post('/api/generate', async (req, res) => {
   try {
     const normalized = await fetchProgramFromShortLink(url);
     if (!programType || programType === 'auto') {
-      programType = detectProgramType(normalized, url);
+      programType = detectProgramType(normalized, url, contextText);
     } else if (!allowed.has(programType)) {
       res.status(400).json({ error: 'Invalid or missing program type.' });
       return;

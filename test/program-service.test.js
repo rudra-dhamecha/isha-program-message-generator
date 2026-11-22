@@ -7,6 +7,7 @@ import {
   detectProgramType,
   renderMessage,
   normalizeProgram,
+  isAroundOneWeekLater,
 } from '../lib/program-service.js';
 
 test('formatAddress - adds end punctuation after first place name and strips pin code', () => {
@@ -153,4 +154,75 @@ test('renderMessage - renders Guru Pooja 1 week to go message with short month a
   assert.match(message, /📞 9152281112 \/ 8451865445/);
   assert.match(message, /🔗https:\/\/Isha\.co\/GuruPooja-Chembur/);
 });
+
+test('isAroundOneWeekLater - checks if date is 4 to 11 days away', () => {
+  const ref = new Date(2026, 10, 22); // Nov 22, 2026
+
+  // 11 days away (3 Dec 2026) -> true
+  assert.equal(isAroundOneWeekLater('3 - 6 Dec 2026', ref), true);
+
+  // 7 days away (29 Nov 2026) -> true
+  assert.equal(isAroundOneWeekLater('29 Nov - 2 Dec 2026', ref), true);
+
+  // 4 days away (26 Nov 2026) -> true
+  assert.equal(isAroundOneWeekLater('26 - 29 Nov 2026', ref), true);
+
+  // 3 days away (25 Nov 2026) -> false (too soon)
+  assert.equal(isAroundOneWeekLater('25 - 28 Nov 2026', ref), false);
+
+  // 12 days away (4 Dec 2026) -> false (too far)
+  assert.equal(isAroundOneWeekLater('4 - 7 Dec 2026', ref), false);
+
+  // Past date -> false
+  assert.equal(isAroundOneWeekLater('10 - 13 Nov 2026', ref), false);
+});
+
+test('detectProgramType - auto-detects one-week type when date is around one week later', () => {
+  const ref = new Date(2026, 10, 22); // Nov 22, 2026
+
+  // 11 days away -> ie4_one_week
+  assert.equal(
+    detectProgramType(
+      { title: 'Inner Engineering', dateRaw: '3 - 6 Dec 2026' },
+      'https://isha.co/IE-Margao',
+      '',
+      ref
+    ),
+    'ie4_one_week'
+  );
+
+  // 18 days away -> ie4
+  assert.equal(
+    detectProgramType(
+      { title: 'Inner Engineering', dateRaw: '10 - 13 Dec 2026' },
+      'https://isha.co/IE-Surat',
+      '',
+      ref
+    ),
+    'ie4'
+  );
+
+  // 18 days away but context has "one week" -> ie4_one_week
+  assert.equal(
+    detectProgramType(
+      { title: 'Inner Engineering', dateRaw: '10 - 13 Dec 2026' },
+      'https://isha.co/IE-Surat',
+      'kindly prepare One Week To Go post',
+      ref
+    ),
+    'ie4_one_week'
+  );
+
+  // Guru Pooja 7 days away -> guru_pooja_one_week
+  assert.equal(
+    detectProgramType(
+      { title: 'Guru Pooja', dateRaw: '29 Nov - 1 Dec 2026' },
+      'https://isha.co/GuruPooja-Satellite',
+      '',
+      ref
+    ),
+    'guru_pooja_one_week'
+  );
+});
+
 
