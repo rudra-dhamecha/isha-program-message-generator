@@ -9,6 +9,8 @@ import {
   normalizeProgram,
   isAroundOneWeekLater,
   resolveCenterCity,
+  parseEventPageHtml,
+  formatDateIe4,
 } from '../lib/program-service.js';
 
 test('formatAddress - adds end punctuation after first place name and strips pin code', () => {
@@ -299,4 +301,100 @@ test('renderMessage - renders ie4_one_week message with centerCity and clean lin
   assert.match(msgKothrud, /in Kothrud, Pune - A few seats available/);
 });
 
+test('formatDateIe4 - formats hyphenated, spaced, and en-dash date ranges cleanly', () => {
+  assert.equal(formatDateIe4('28 - 31 May 2026'), '28 to 31 May');
+  assert.equal(formatDateIe4('04-07 Feb 2027'), '04 to 07 Feb');
+  assert.equal(formatDateIe4('29 Jan–01 Feb 2027'), '29 Jan to 01 Feb');
+});
 
+test('parseEventPageHtml - extracts IE 4-day details from new online.sadhguru.org HTML', () => {
+  const html = `
+    <html>
+      <head><title>Inner Engineering 4 Days (Hindi), Gandhidham, 04-07 Feb 2027</title></head>
+      <body>
+        <input type="hidden" id="mixpanel_program_name" data-program-summary="{&#34;event_name&#34;: &#34;Inner Engineering 4 Days (Hindi), Gandhidham, 04-07 Feb 2027&#34;, &#34;languages&#34;: [&#34;hi&#34;], &#34;gender&#34;: [&#34;M&#34;, &#34;F&#34;, &#34;O&#34;], &#34;location&#34;: &#34;The Gandhidham Chamber Of Commerce &amp; Industry,\\nPlot No 71, Sector 8,Near D Mart\\nGandhidham 370201\\nGujarat GJ\\nIndia&#34;}" value="Inner Engineering 4 Days"/>
+        <h1 class="event-title" id="event_title">Inner Engineering 4 Days (Hindi), Gandhidham, 04-07 Feb 2027</h1>
+        <section class="s_text_block">
+          <p><span>Language:</span>&nbsp;Hindi</p>
+          <p>Age limit 15 years and above.</p>
+          <p><span>Venue&nbsp;:&nbsp;</span>Chamber Bhavan, The Gandhidham Chamber Of Commerce &amp; Industry, Plot No. 71, Sector 8, Near D Mart, Gandhidham, Gujarat, 370201.<br><a href="https://maps.app.goo.gl/example">Map Location</a></p>
+          <p><span>Timings:</span><br>Thursday &amp; Friday :&nbsp;6:30 pm to 9:45 pm<br>Saturday :&nbsp;8:30 am to 6:30 pm<br>Sunday :&nbsp;6:30 am to 6:30 pm</p>
+          <p>Please plan to arrive 15 minutes before the session start time.</p>
+          <h5><span>For Support:</span><br><span>Email:</span>registrations.west@sadhguru.org<br><span>Helpline:&nbsp;9426838237 / 7984488727&nbsp;</span><br></h5>
+        </section>
+      </body>
+    </html>
+  `;
+
+  const rawProgram = parseEventPageHtml(html);
+  assert.equal(rawProgram.title, 'Inner Engineering 4 Days');
+  assert.equal(rawProgram.city, 'Gandhidham');
+  assert.equal(rawProgram.language, 'Hindi');
+  assert.equal(rawProgram.date, '04 - 07 Feb 2027');
+  assert.deepEqual(rawProgram.contacts, [{ contact_phone: '9426838237 / 7984488727' }]);
+
+  const shortLink = 'https://Isha.co/IE-Gandhidham';
+  const normalized = normalizeProgram(rawProgram, shortLink);
+  assert.equal(
+    normalized.venue,
+    'Chamber Bhavan, The Gandhidham Chamber Of Commerce & Industry, Plot No. 71, Sector 8, Near D Mart, Gandhidham, Gujarat'
+  );
+  assert.equal(
+    detectProgramType(normalized, shortLink, '(ie 4 day)'),
+    'ie4'
+  );
+
+  const message = renderMessage('ie4', normalized, shortLink);
+  assert.match(message, /Inner Engineering Program \(Hindi\) in Gandhidham from 04 to 07 Feb/);
+  assert.match(message, /https:\/\/isha\.co\/IE-Gandhidham/);
+  assert.match(message, /9426838237 \/ 7984488727/);
+});
+
+test('parseEventPageHtml - handles fallback to summary location and language code', () => {
+  const html = `
+    <html>
+      <body>
+        <input type="hidden" id="mixpanel_program_name" data-program-summary="{&#34;event_name&#34;: &#34;Guru Pooja, Satellite, 23-25 Oct 2026&#34;, &#34;languages&#34;: [&#34;en&#34;], &#34;location&#34;: &#34;Shivalik Greens\\n10, Shivalik Greens, Ambli\\nAhmedabad 380058\\nIndia&#34;}" value="Guru Pooja"/>
+        <section class="s_text_block">
+          <p>Timings: 8:00 AM to 7:00 PM</p>
+          <p>Contact: 7567125147 / 8799633605</p>
+        </section>
+      </body>
+    </html>
+  `;
+
+  const rawProgram = parseEventPageHtml(html);
+  assert.equal(rawProgram.title, 'Guru Pooja');
+  assert.equal(rawProgram.city, 'Satellite');
+  assert.equal(rawProgram.language, 'English');
+  assert.equal(rawProgram.date, '23 - 25 Oct 2026');
+  assert.deepEqual(rawProgram.contacts, [{ contact_phone: '7567125147 / 8799633605' }]);
+  assert.equal(
+    normalizeProgram(rawProgram, 'https://Isha.co/GuruPooja-Satellite').venue,
+    'Shivalik Greens, 10, Shivalik Greens, Ambli, Ahmedabad'
+  );
+  assert.equal(
+    normalizeProgram(rawProgram, 'https://Isha.co/GuruPooja-Satellite').timing,
+    '8:00 am to 7:00 pm'
+  );
+});
+
+test('parseEventPageHtml - handles cross-month date and multiline helpline', () => {
+  const html = `
+    <html>
+      <body>
+        <h1 id="event_title">Inner Engineering 4 Days (English), Surat, 29 Jan - 1 Feb 2027</h1>
+        <section class="s_text_block">
+          <p>Venue: Community Hall, Ring Road, Surat - 395002</p>
+          <p>Helpline:<br>+91 9876543210 / +91 9123456789</p>
+        </section>
+      </body>
+    </html>
+  `;
+
+  const rawProgram = parseEventPageHtml(html);
+  assert.equal(rawProgram.date, '29 Jan - 1 Feb 2027');
+  assert.equal(rawProgram.city, 'Surat');
+  assert.equal(rawProgram.language, 'English');
+  assert.deepEqual(rawProgram.contacts, [{ contact_phone: '+91 9876543210 / +91 9123456789' }]);
+});
